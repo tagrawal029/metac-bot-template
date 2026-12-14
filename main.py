@@ -42,6 +42,8 @@ from forecasting_tools import (
 )
 from integrations.keenable_searcher import KeenableSearcher
 from anti_herd import BASE_RATE_NOTE, calibrate, explanation
+from free_gemini import PacedGeminiLlm
+from news_rss import recent_headlines
 
 dotenv.load_dotenv()
 logger = logging.getLogger(__name__)
@@ -137,7 +139,25 @@ class FallTemplateBot2026(ForecastBot):
 
             prompt = self._get_research_prompt(question, researcher)
 
-            if isinstance(researcher, GeneralLlm):
+            if isinstance(researcher, PacedGeminiLlm):
+                # Free tier: no search tool, so give the model real headlines.
+                headlines = await recent_headlines(question.question_text)
+                if headlines:
+                    prompt += (
+                        "\n\nRecent news headlines found by a keyless news search, newest "
+                        f"first (today is {datetime.now().strftime('%Y-%m-%d')}). They are "
+                        "headlines only and may be irrelevant; use the relevant ones, cite "
+                        "their dates, and say plainly what they do not cover:\n" + headlines
+                    )
+                else:
+                    prompt += (
+                        "\n\nNo live news search was available. Say clearly that your "
+                        "rundown comes from memory and may be out of date."
+                    )
+                research = await researcher.invoke(prompt)
+                if headlines:
+                    research += "\n\nHeadlines used (newest first):\n" + headlines
+            elif isinstance(researcher, GeneralLlm):
                 research = await researcher.invoke(prompt)
             elif (
                 researcher == "asknews/news-summaries"

@@ -133,7 +133,9 @@ def build_llms() -> dict[str, GeneralLlm]:
     """Strong models make the forecast; Flash-Lite does research and parsing."""
     common = dict(temperature=0.3, timeout=120, allowed_tries=1)
     lite = PacedGeminiLlm([LITE_MODEL], **common)
-    researcher = PacedGeminiLlm([LITE_MODEL], tools=[{"googleSearch": {}}], **common)
+    # The free tier refuses search grounding; main.py feeds the researcher
+    # headlines from news_rss instead.
+    researcher = PacedGeminiLlm([LITE_MODEL], **common)
     forecaster = PacedGeminiLlm([*STRONG_MODELS, LITE_MODEL], **common)
     return {
         "default": forecaster,
