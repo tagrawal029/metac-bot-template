@@ -46,3 +46,22 @@ jobs:
           ASKNEWS_CLIENT_ID: ${{ secrets.ASKNEWS_CLIENT_ID }}
           ASKNEWS_SECRET: ${{ secrets.ASKNEWS_SECRET }}
           KEENABLE_API_KEY: ${{ secrets.KEENABLE_API_KEY }}
+
+  # GitHub has not been starting the cron above on this fork, so a manually
+  # started run keeps itself going: wait about 15 minutes, then start the next
+  # run. Runs started by the cron do not chain, so the two cannot multiply.
+  # To stop the loop, disable this workflow on the Actions page.
+  next_run:
+    needs: forecast_job
+    if: ${{ always() && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Wait before the next run
+        run: sleep 900
+      - name: Start the next run
+        run: gh workflow run run_bot_on_tournament.yaml --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
