@@ -113,6 +113,11 @@ class PacedGeminiLlm(GeneralLlm):
                         await asyncio.sleep(_retry_delay(message, attempt))
                     elif "503" in message or "UNAVAILABLE" in message:
                         await asyncio.sleep(_retry_delay("", attempt))
+                    elif "Timeout" in message or "timed out" in message:
+                        if model == self._chain[-1]:
+                            raise
+                        logger.warning(f"{model}: timed out, falling back")
+                        break
                     else:
                         raise
             else:
