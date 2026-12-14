@@ -724,20 +724,13 @@ if __name__ == "__main__":
     )
     gemini_llms = None
     if gemini_only:
-        gemini_model = "gemini/" + (os.getenv("GEMINI_MODEL") or "gemini-3.6-flash")
-        gemini_llm = GeneralLlm(
-            model=gemini_model, temperature=0.3, timeout=120, allowed_tries=3
-        )
-        gemini_llms = {
-            "default": gemini_llm,
-            "summarizer": gemini_llm,
-            "researcher": gemini_llm,
-            "parser": gemini_llm,
-        }
+        from free_gemini import build_llms
+
+        gemini_llms = build_llms()
 
     template_bot = FallTemplateBot2026(
         research_reports_per_question=1,
-        predictions_per_research_report=3 if gemini_only else 5,
+        predictions_per_research_report=2 if gemini_only else 5,
         **({"llms": gemini_llms} if gemini_llms else {}),
         use_research_summary_to_forecast=False,
         publish_reports_to_metaculus=publish_to_metaculus,
@@ -756,6 +749,10 @@ if __name__ == "__main__":
         #     "parser": "openai/gpt-4o-mini",
         # },
     )
+
+    if gemini_only:
+        # One parsing pass per forecast keeps the request count inside free quota.
+        template_bot._structure_output_validation_samples = 1
 
     # Per-mode tournament URL shown in the summary banner footer. These
     # piggyback on the forecasting_tools SDK constants and need updating
