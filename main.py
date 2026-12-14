@@ -41,6 +41,7 @@ from forecasting_tools import (
     structure_output,
 )
 from integrations.keenable_searcher import KeenableSearcher
+from anti_herd import BASE_RATE_NOTE, calibrate, explanation
 
 dotenv.load_dotenv()
 logger = logging.getLogger(__name__)
@@ -225,6 +226,7 @@ class FallTemplateBot2026(ForecastBot):
             (d) A brief description of a scenario that results in a Yes outcome.
 
             You write your rationale remembering that good forecasters put extra weight on the status quo outcome since the world changes slowly most of the time.
+            {BASE_RATE_NOTE}
             {self._get_conditional_disclaimer_if_necessary(question)}
 
             The last thing you write is your final answer as: "Probability: ZZ%", 0-100
@@ -254,6 +256,9 @@ class FallTemplateBot2026(ForecastBot):
             additional_instructions=parsing_instructions,
         )
         decimal_pred = max(0.01, min(0.99, binary_prediction.prediction_in_decimal))
+        raw_pred = decimal_pred
+        decimal_pred = calibrate(raw_pred)
+        reasoning = reasoning + explanation(raw_pred, decimal_pred)
 
         logger.info(
             f"Forecasted URL {question.page_url} with prediction: {decimal_pred}."

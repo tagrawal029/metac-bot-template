@@ -1,3 +1,15 @@
+# Anti-herd forecasting bot
+
+Fork of the Metaculus bot template with one addition: `anti_herd.py`.
+LLM forecasting bots share the same errors (a lean towards "Yes" and a cluster near 50%;
+see arXiv 2605.00844 and Metaculus's bot-tournament reviews). Because bots are scored
+against each other, this bot removes that shared bias from every binary forecast:
+`p' = sigmoid(1.15 * logit(p) - 0.35)`, tunable with the `ANTI_HERD_SLOPE` and
+`ANTI_HERD_SHIFT` environment variables. The calibration step is written into each
+published comment so the comment matches what the bot did.
+
+---
+
 # Simple Metaculus forecasting bot
 This repository contains a simple bot meant to get you started with creating your own bot for the AI Forecasting Tournament. Go to https://www.metaculus.com/futureeval/participate/ for more info and tournament rules (and then go to the  "Getting Started" section of our [resources](https://www.metaculus.com/notebooks/38928/ai-benchmark-resources/#want-to-join-the-ai-forecasting-benchmark) page).
 
