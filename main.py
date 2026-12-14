@@ -715,9 +715,30 @@ if __name__ == "__main__":
     # Configure the bot. The `llms=` block below is commented out to use
     # whichever default models forecasting-tools picks based on your env vars;
     # uncomment and edit to pin specific models.
+    # Free fallback: with only a Google AI Studio key (free tier, no billing),
+    # run every step on Gemini. GEMINI_MODEL overrides the model id.
+    import os
+
+    gemini_only = bool(os.getenv("GEMINI_API_KEY")) and not any(
+        os.getenv(k) for k in ("OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY")
+    )
+    gemini_llms = None
+    if gemini_only:
+        gemini_model = "gemini/" + (os.getenv("GEMINI_MODEL") or "gemini-3.6-flash")
+        gemini_llm = GeneralLlm(
+            model=gemini_model, temperature=0.3, timeout=120, allowed_tries=3
+        )
+        gemini_llms = {
+            "default": gemini_llm,
+            "summarizer": gemini_llm,
+            "researcher": gemini_llm,
+            "parser": gemini_llm,
+        }
+
     template_bot = FallTemplateBot2026(
         research_reports_per_question=1,
-        predictions_per_research_report=5,
+        predictions_per_research_report=3 if gemini_only else 5,
+        **({"llms": gemini_llms} if gemini_llms else {}),
         use_research_summary_to_forecast=False,
         publish_reports_to_metaculus=publish_to_metaculus,
         folder_to_save_reports_to=None,
