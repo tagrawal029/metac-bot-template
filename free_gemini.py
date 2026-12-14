@@ -67,6 +67,10 @@ def _daily_quota_spent(message: str) -> bool:
     return "perday" in lowered or "per day" in lowered or "requests_per_day" in lowered
 
 
+def _is_rate_or_load_error(message: str) -> bool:
+    return any(k in message for k in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE"))
+
+
 class PacedGeminiLlm(GeneralLlm):
     """GeneralLlm that walks a chain of Gemini models within free-tier limits."""
 
@@ -90,7 +94,18 @@ class PacedGeminiLlm(GeneralLlm):
                 except Exception as error:  # noqa: BLE001 - classified below
                     last_error = error
                     message = str(error)
-                    if "429" in message or "RESOURCE_EXHAUSTED" in message:
+                    logger.warning(f"{model}: call failed: {message[:300]}")
+                    unexplained_limit = (
+                        "RESOURCE_EXHAUSTED" in message
+                        and "Quota exceeded for metric" not in message
+                    )
+                    if "tools" in kwargs and (
+                        unexplained_limit or not _is_rate_or_load_error(message)
+                    ):
+                        # The free tier refuses search grounding with a bare 429.
+                        logger.warning(f"{model}: grounded call refused, retrying without search")
+                        kwargs.pop("tools")
+                    elif "429" in message or "RESOURCE_EXHAUSTED" in message:
                         if _daily_quota_spent(message):
                             logger.warning(f"{model}: daily free quota spent, moving on")
                             _spent_for_today.add(model)
@@ -98,9 +113,6 @@ class PacedGeminiLlm(GeneralLlm):
                         await asyncio.sleep(_retry_delay(message, attempt))
                     elif "503" in message or "UNAVAILABLE" in message:
                         await asyncio.sleep(_retry_delay("", attempt))
-                    elif "tools" in kwargs:
-                        logger.warning(f"{model}: grounded call failed, retrying without search")
-                        kwargs.pop("tools")
                     else:
                         raise
             else:
