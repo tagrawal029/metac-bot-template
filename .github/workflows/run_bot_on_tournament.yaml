@@ -42,6 +42,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           GEMINI_LITE_MODEL: ${{ vars.GEMINI_LITE_MODEL }}
+          EXTRA_TOURNAMENT_MAX_NEW_PER_RUN: ${{ vars.EXTRA_TOURNAMENT_MAX_NEW_PER_RUN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ASKNEWS_CLIENT_ID: ${{ secrets.ASKNEWS_CLIENT_ID }}
           ASKNEWS_SECRET: ${{ secrets.ASKNEWS_SECRET }}

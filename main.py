@@ -711,6 +711,50 @@ class FallTemplateBot2026(ForecastBot):
         )
 
 
+def forecast_extra_bot_prize_tournaments(
+    bot: ForecastBot, client: MetaculusClient
+) -> list:
+    """Forecast a few new questions in other tournaments whose rules let bot
+    accounts win prizes.
+
+    Metaculus's default tournament rules make bot accounts ineligible for
+    prizes unless a tournament's own rules say otherwise
+    (https://www.metaculus.com/tournament-rules/). Market Pulse says so: "You
+    are welcome to enter this tournament and compete for prizes using a
+    forecasting bot account"
+    (https://www.metaculus.com/notebooks/44533/the-market-pulse-challenge-26q3-is-live/).
+    Flucasting and the Metaculus Cup do not, so they are not listed here.
+
+    To stay inside the free Gemini quota, only questions the bot has not
+    forecast yet are taken, at most EXTRA_TOURNAMENT_MAX_NEW_PER_RUN per run
+    (default 2; 0 turns this off). A failure here never stops the main run.
+    """
+    import os
+
+    max_new = int(os.getenv("EXTRA_TOURNAMENT_MAX_NEW_PER_RUN") or "2")
+    if max_new <= 0:
+        return []
+    # CURRENT_MARKET_PULSE_ID follows the quarter in forecasting-tools
+    # ("market-pulse-26q4" in the locked version).
+    tournament_ids = [client.CURRENT_MARKET_PULSE_ID]
+    reports: list = []
+    for tournament_id in tournament_ids:
+        try:
+            questions = client.get_all_open_questions_from_tournament(tournament_id)
+            new_questions = [q for q in questions if not q.already_forecasted]
+            logger.info(
+                f"{tournament_id}: {len(new_questions)} new of {len(questions)} open; "
+                f"forecasting up to {max_new}"
+            )
+            reports += asyncio.run(
+                bot.forecast_questions(new_questions[:max_new], return_exceptions=True)
+            )
+        except Exception as e:
+            logger.warning(f"Skipping {tournament_id}: {e}")
+            reports.append(e)
+    return reports
+
+
 if __name__ == "__main__":
     logging.basicConfig(
         level=logging.INFO,
@@ -799,6 +843,7 @@ if __name__ == "__main__":
             )
         )
         forecast_reports = seasonal_tournament_reports + minibench_reports
+        forecast_reports += forecast_extra_bot_prize_tournaments(template_bot, client)
     elif run_mode == "metaculus_cup":
         # The Metaculus Cup may be uninitialized near the start of a season
         # (Jan/May/Sep). MetaculusClient.ACX_2025_TOURNAMENT = 32564 and
