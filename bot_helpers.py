@@ -93,6 +93,37 @@ def print_startup_banner(run_mode: str, will_publish: bool) -> None:
     print(f"🤖  Running mode={run_mode}, {publish}\n")
 
 
+def is_question_closed_error(exc: BaseException) -> bool:
+    """
+    True if Metaculus refused a forecast because the question closed while the
+    bot was working on it. Some questions are open for only a couple of hours,
+    so this is expected now and then and is not a fault in the bot.
+    """
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        message = str(current).lower()
+        if "405" in message and "already closed to forecasting" in message:
+            return True
+        current = current.__cause__ or current.__context__
+    return False
+
+
+def drop_closed_question_errors(forecast_reports: Sequence[Any]) -> list[Any]:
+    """
+    Remove "question already closed" errors, printing each one, so they don't
+    fail the run. Every other error is kept.
+    """
+    kept: list[Any] = []
+    for report in forecast_reports:
+        if isinstance(report, BaseException) and is_question_closed_error(report):
+            print(f"⏱️   Question closed before the forecast was posted: {str(report)[:200]}")
+        else:
+            kept.append(report)
+    return kept
+
+
 def print_run_summary_banner(
     forecast_reports: Sequence[Any],
     will_publish: bool,

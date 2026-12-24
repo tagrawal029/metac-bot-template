@@ -9,6 +9,7 @@ import dotenv
 # Runtime helpers (env validation, banners, dependency-warning suppression).
 from bot_helpers import (
     check_environment,
+    drop_closed_question_errors,
     print_run_summary_banner,
     print_startup_banner,
     silence_noisy_dependencies,
@@ -866,6 +867,7 @@ if __name__ == "__main__":
             )
         )
 
+    forecast_reports = drop_closed_question_errors(forecast_reports)
     template_bot.log_report_summary(forecast_reports)
     print_run_summary_banner(
         forecast_reports,
